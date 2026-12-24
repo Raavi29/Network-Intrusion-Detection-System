@@ -6,11 +6,12 @@ import os
 import random
 import threading
 import time
-from typing import Callable
+from typing import Callable, Iterator
 
 from rich import print
 
 from .packets import PacketObservation
+from .pcapfast import is_supported_pcap, read_pcap
 from .traffic import ATTACKS, benign_flow
 
 try:
@@ -119,25 +120,33 @@ class ScapyPacketSource(PacketSource):
         print("[yellow]Live capture stopped[/]")
 
 
+def read_observations(path: str) -> Iterator[PacketObservation | None]:
+    """The fast reader for Ethernet captures; scapy for anything else."""
+    if is_supported_pcap(path):
+        yield from read_pcap(path)
+        return
+    if PcapReader is None:
+        raise RuntimeError("scapy is not installed")
+    with PcapReader(str(path)) as reader:
+        for pkt in reader:
+            yield packet_to_observation(pkt)
+
+
 class PCAPPacketSource(PacketSource):
-    """Replays a PCAP file with scapy (no tshark needed) using the capture's own timestamps."""
+    """Replays a PCAP or PCAPNG file (no tshark needed) using the capture's own timestamps."""
 
     blocking = True
 
     def __init__(self, pcap_path: str):
-        if PcapReader is None:
-            raise RuntimeError("scapy is not installed")
         if not os.path.exists(pcap_path):
             raise FileNotFoundError(f"PCAP file not found: {pcap_path}")
         self.pcap_path = pcap_path
 
     def start(self, handler: Callable[[PacketObservation], None]) -> None:
         print(f"[bold cyan]Replaying[/] packets from {self.pcap_path}")
-        with PcapReader(self.pcap_path) as reader:
-            for pkt in reader:
-                obs = packet_to_observation(pkt)
-                if obs:
-                    handler(obs)
+        for obs in read_observations(self.pcap_path):
+            if obs is not None:
+                handler(obs)
 
     def stop(self) -> None:
         print("[yellow]PCAP replay finished[/]")

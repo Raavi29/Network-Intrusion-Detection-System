@@ -1,7 +1,7 @@
 import math
 import random
 
-from scapy.all import ICMP, IP, TCP, UDP, Ether, PcapReader, Raw, wrpcap
+from scapy.all import ICMP, IP, TCP, UDP, Ether, PcapNgWriter, PcapReader, Raw, wrpcap
 
 from src.packet_sniffer import packet_to_observation
 from src.pcapfast import is_supported_pcap, read_pcap
@@ -49,7 +49,20 @@ def test_fast_reader_is_much_faster_than_scapy(tmp_path):
     assert fast * 5 < slow
 
 
-def test_pcapng_is_not_claimed_as_supported(tmp_path):
+def test_pcapng_gives_the_same_packets_as_pcap(tmp_path):
+    frames = [to_scapy(p) for p in benign_flow(random.Random(6), 0.0, 1)]
+    wrpcap(str(tmp_path / "a.pcap"), frames)
+    with PcapNgWriter(str(tmp_path / "a.pcapng")) as writer:  # the format Wireshark saves
+        writer.write(frames)
+    old, new = list(read_pcap(tmp_path / "a.pcap")), list(read_pcap(tmp_path / "a.pcapng"))
+    assert is_supported_pcap(tmp_path / "a.pcapng")
+    assert len(old) == len(new) == len(frames)
+    for a, b in zip(old, new):
+        assert math.isclose(a.timestamp, b.timestamp, abs_tol=1e-5)
+        assert (a.src_ip, a.dst_port, a.length, a.syn_flag) == (b.src_ip, b.dst_port, b.length, b.syn_flag)
+
+
+def test_damaged_pcapng_is_not_claimed_as_supported(tmp_path):
     path = tmp_path / "x.pcapng"
     path.write_bytes(b"\x0a\x0d\x0d\x0a" + b"\x00" * 40)
     assert not is_supported_pcap(path)

@@ -24,8 +24,7 @@ import pandas as pd
 from .config import ModelConfig
 from .feature_engineer import FeatureEngineer, FlowResult
 from .model import FEATURE_COLUMNS, ModelManager
-from .packet_sniffer import PcapReader, packet_to_observation
-from .pcapfast import is_supported_pcap, read_pcap
+from .packet_sniffer import read_observations
 
 Key = Tuple[str, str, int, int, str]
 
@@ -57,7 +56,7 @@ def extract_flows(
     engineer = FeatureEngineer(flow_timeout_s=flow_timeout_s, max_flows=max_flows, min_packets=min_packets)
     flows: List[FlowResult] = []
     count = 0
-    for obs in _observations(pcap_path):
+    for obs in read_observations(pcap_path):
         count += 1
         if obs is not None:
             flows += engineer.process_packet(obs)
@@ -67,18 +66,6 @@ def extract_flows(
             print(f"  {count:,} packets, {len(flows):,} flows scored so far", flush=True)
     flows += engineer.flush()
     return flows, count
-
-
-def _observations(pcap_path: str | Path):
-    """Fast reader for classic Ethernet PCAPs (CIC-IDS2017); scapy for anything else (pcapng, IPv6-only links)."""
-    if is_supported_pcap(pcap_path):
-        yield from read_pcap(pcap_path)
-        return
-    if PcapReader is None:
-        raise RuntimeError("scapy is not installed")
-    with PcapReader(str(pcap_path)) as reader:
-        for pkt in reader:
-            yield packet_to_observation(pkt)
 
 
 # ---------------------------------------------------------------- labels

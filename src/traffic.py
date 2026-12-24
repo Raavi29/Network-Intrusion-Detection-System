@@ -109,9 +109,52 @@ def port_scan(rng: random.Random, start: float, flow_id: int) -> List[PacketObse
     return packets
 
 
+def host_sweep(rng: random.Random, start: float, flow_id: int) -> List[PacketObservation]:
+    """Looks for file sharing (port 445) on 60 machines. Nobody answers."""
+    return [
+        PacketObservation(
+            timestamp=start + i * rng.uniform(0.09, 0.1),
+            src_ip=ATTACKER_IP,
+            dst_ip=f"10.0.1.{1 + i}",
+            src_port=50000 + i,
+            dst_port=445,
+            protocol="TCP",
+            length=60,
+            syn_flag=True,
+        )
+        for i in range(60)
+    ]
+
+
+def password_guessing(rng: random.Random, start: float, flow_id: int) -> List[PacketObservation]:
+    """200 SSH logins in about 10 seconds. The server answers, and each login alone looks ordinary."""
+    packets: List[PacketObservation] = []
+    for i in range(200):
+        port, t = 40000 + (flow_id * 200 + i) % 20000, start + i * 0.05
+        for k in range(16):
+            t += rng.uniform(0.05, 0.15)
+            from_client = k % 2 == 0
+            packets.append(
+                PacketObservation(
+                    timestamp=t,
+                    src_ip=ATTACKER_IP if from_client else "10.0.0.5",
+                    dst_ip="10.0.0.5" if from_client else ATTACKER_IP,
+                    src_port=port if from_client else 22,
+                    dst_port=22 if from_client else port,
+                    protocol="TCP",
+                    length=rng.randint(60, 700),
+                    syn_flag=k < 2,
+                    ack_flag=k > 0,
+                )
+            )
+    return packets
+
+
 ATTACKS: Dict[str, Callable[[random.Random, float, int], List[PacketObservation]]] = {
     "SYN flood": syn_flood,
     "bulk exfiltration": bulk_exfiltration,
     "UDP flood": udp_flood,
     "port scan": port_scan,
+    "host sweep": host_sweep,
+    "password guessing": password_guessing,
 }

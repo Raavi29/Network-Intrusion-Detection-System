@@ -1,18 +1,24 @@
 from __future__ import annotations
 
+import threading
 import time
-from typing import Dict
+from typing import Dict, List
 
 from rich.console import Console
 
 from .alerts import AlertManager
+from .behaviour import BehaviourDetector, Finding
 from .config import AppConfig
-from .feature_engineer import FeatureEngineer
+from .feature_engineer import FeatureEngineer, FlowResult
 from .model import ModelManager, PredictionResult
 from .packet_sniffer import PacketObservation, build_packet_source
 from .storage import EventStore
 
 console = Console()
+
+# Finished flows are scored together, because scoring one alone takes as long as scoring hundreds.
+BATCH_FLOWS = 256
+BATCH_WAIT_S = 0.5
 
 
 class DetectionPipeline:
@@ -23,6 +29,10 @@ class DetectionPipeline:
             max_flows=self.config.features.max_flows,
             min_packets=self.config.features.min_packets,
         )
+        self._waiting_flows: List[FlowResult] = []
+        self._last_scored = time.monotonic()
+        self._lock = threading.Lock()  # packets arrive on the capture thread, start() runs on another
+        self.behaviour = BehaviourDetector(config.behaviour)
         self.model_manager = ModelManager(config.model)
         self.alert_manager = AlertManager(config.alerts)
         self.event_store = EventStore(config.model.artifact_dir / "events.jsonl")
@@ -44,10 +54,12 @@ class DetectionPipeline:
             # A PCAP replay has already delivered every packet: score the flows still open and exit.
             self.flush()
             self.packet_source.stop()
+            self.alert_manager.close()
             return
         try:
             while True:
                 time.sleep(1)
+                self.tick(time.time())
                 error = self.packet_source.failure()
                 if error is not None:
                     self.packet_source.stop()
@@ -56,27 +68,57 @@ class DetectionPipeline:
             console.print("[yellow]Stopping pipeline[/]")
             self.packet_source.stop()
             self.flush()
+            self.alert_manager.close()
 
     def handle_packet(self, packet: PacketObservation) -> None:
-        self._score(self.feature_engineer.process_packet(packet))
+        with self._lock:
+            self._report(self.behaviour.process_packet(packet))
+            self._waiting_flows += self.feature_engineer.process_packet(packet)
+            if len(self._waiting_flows) >= BATCH_FLOWS or time.monotonic() - self._last_scored >= BATCH_WAIT_S:
+                self._score_waiting()
+
+    def tick(self, now: float) -> None:
+        """Runs every second, so alerts do not wait for the next packet when the network is quiet."""
+        with self._lock:
+            self._report(self.behaviour.tick(now))
+            self._waiting_flows += self.feature_engineer.tick(now)
+            self._score_waiting()
 
     def flush(self) -> None:
-        self._score(self.feature_engineer.flush())
+        with self._lock:
+            self._waiting_flows += self.feature_engineer.flush()
+            self._score_waiting()
+            self._report(self.behaviour.flush())
 
-    def _score(self, results) -> None:
-        for result in results:
-            features = result["features"]
-            metadata = result["metadata"]
-            prediction = self.model_manager.predict(features, metadata)
-            event = self._build_event(prediction, features)
+    def _score_waiting(self) -> None:
+        flows, self._waiting_flows = self._waiting_flows, []
+        self._last_scored = time.monotonic()
+        for flow, prediction in zip(flows, self.model_manager.predict_many(flows)):
+            event = self._build_event(prediction, flow["features"])
             self.event_store.append(event)
             if prediction.label != "benign":
                 self.alert_manager.send("IDS Alert", event)
+
+    def _report(self, findings: List[Finding]) -> None:
+        for finding in findings:
+            event = {
+                "timestamp": time.time(),
+                "label": "malicious",
+                "detector": finding.rule,
+                "reason": finding.reason,
+                "score": None,  # rules give a reason, not a score
+                "flow": finding.to_metadata(),
+                "features": {},
+            }
+            self.event_store.append(event)
+            self.alert_manager.send("IDS Alert", event)
 
     def _build_event(self, prediction: PredictionResult, features: Dict[str, float]) -> Dict[str, object]:
         return {
             "timestamp": time.time(),
             "label": prediction.label,
+            "detector": "model",
+            "reason": "unusual flow" if prediction.label != "benign" else "",
             "score": round(prediction.score, 4),
             "flow": prediction.metadata,
             "features": features,

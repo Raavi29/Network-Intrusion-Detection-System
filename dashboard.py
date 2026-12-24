@@ -8,7 +8,9 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-EVENT_PATH = Path("artifacts/events.jsonl")
+from src.config import AppConfig
+
+EVENT_PATH = AppConfig().model.artifact_dir / "events.jsonl"
 
 
 def load_events(path: Path) -> pd.DataFrame:
@@ -25,39 +27,47 @@ def load_events(path: Path) -> pd.DataFrame:
         return pd.DataFrame()
     df = pd.DataFrame(records)
     df["time"] = pd.to_datetime(df["timestamp"], unit="s")
+    for column, default in (("detector", "model"), ("reason", "")):  # events from older versions
+        df[column] = df[column].fillna(default) if column in df else default
     return df
 
 
 def render_overview(df: pd.DataFrame, window: int) -> None:
     latest = df.tail(window)
     col1, col2, col3 = st.columns(3)
-    col1.metric("Flows scored", len(latest))
-    col2.metric("Alerts", int((latest["label"] != "benign").sum()))
-    col3.metric("Mean anomaly score", f"{latest['score'].mean():.4f}")
+    scored = latest[latest["detector"] == "model"]  # the rules give a reason, not a score
+    col1.metric("Flows scored", len(scored))
+    # all alerts in the log: a busy network must not push them out of the window
+    alerts = df[df["label"] != "benign"].copy()
+    col2.metric("Alerts", len(alerts))
+    col3.metric("Senders with alerts", alerts["flow"].map(lambda f: f["src_ip"]).nunique())
 
     st.subheader("Anomaly score")
     fig = px.scatter(
-        latest,
+        scored,
         x="time",
         y="score",
         color="label",
         color_discrete_map={"benign": "#2a9d8f", "malicious": "#e63946"},
-        title="IsolationForest score per flow (lower = more anomalous)",
+        title="Isolation Forest score per flow (lower = more unusual)",
+        labels={"time": "time (UTC)"},
     )
     st.plotly_chart(fig, width="stretch")
 
     st.subheader("Alerts")
-    alerts = latest[latest["label"] != "benign"].copy()
+    alerts = alerts.tail(500)
     if alerts.empty:
-        st.success("No alerts in this window.")
+        st.success("No alerts yet.")
         return
     flow = pd.json_normalize(alerts["flow"].tolist()).set_index(alerts.index)
     alerts = alerts.join(flow[["src_ip", "dst_ip", "dst_port", "protocol"]])
     st.dataframe(
-        alerts[["time", "label", "score", "src_ip", "dst_ip", "dst_port", "protocol"]].sort_values(
+        alerts[["time", "detector", "reason", "src_ip", "dst_ip", "dst_port", "protocol", "score"]].sort_values(
             "time", ascending=False
         ),
         width="stretch",
+        hide_index=True,
+        column_config={"time": "time (UTC)"},
     )
 
 

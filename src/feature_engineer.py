@@ -114,6 +114,10 @@ class FeatureEngineer:
             outputs.extend(self._expire_old(pkt.timestamp))
         return outputs
 
+    def tick(self, now: float) -> List[FlowResult]:
+        """Finish quiet flows even if no new packet arrives. For live captures."""
+        return self._expire_old(now)
+
     def flush(self) -> List[FlowResult]:
         """Finish every open flow, for the end of a PCAP or a shutdown."""
         outputs: List[FlowResult] = []

@@ -1,0 +1,196 @@
+{
+  "train_flows": 16180,
+  "model_threshold": -0.040959787698361144,
+  "attacks": [
+    {
+      "attack": "FTP password guessing",
+      "day": "Wednesday-14-02-2018",
+      "sender": "18.221.219.4",
+      "packets_in_capture": 4718327,
+      "rules": [
+        "connection burst"
+      ],
+      "rule_alerts": 20,
+      "seconds_to_first_alert": 2.5,
+      "model_flows_scored": 0,
+      "model_flows_flagged": 0,
+      "alerts_about_other_senders": []
+    },
+    {
+      "attack": "SSH password guessing",
+      "day": "Wednesday-14-02-2018",
+      "sender": "13.58.98.64",
+      "packets_in_capture": 4718327,
+      "rules": [
+        "connection burst"
+      ],
+      "rule_alerts": 19,
+      "seconds_to_first_alert": 34.6,
+      "model_flows_scored": 94207,
+      "model_flows_flagged": 0,
+      "alerts_about_other_senders": []
+    },
+    {
+      "attack": "DoS GoldenEye",
+      "day": "Thursday-15-02-2018",
+      "sender": "18.219.211.138",
+      "packets_in_capture": 424625,
+      "rules": [
+        "connection burst"
+      ],
+      "rule_alerts": 4,
+      "seconds_to_first_alert": 0.0,
+      "model_flows_scored": 14544,
+      "model_flows_flagged": 0,
+      "alerts_about_other_senders": []
+    },
+    {
+      "attack": "DoS Slowloris",
+      "day": "Thursday-15-02-2018",
+      "sender": "18.217.165.70",
+      "packets_in_capture": 424625,
+      "rules": [
+        "connection burst"
+      ],
+      "rule_alerts": 1,
+      "seconds_to_first_alert": 0.1,
+      "model_flows_scored": 4763,
+      "model_flows_flagged": 0,
+      "alerts_about_other_senders": []
+    },
+    {
+      "attack": "DoS SlowHTTPTest",
+      "day": "Friday-16-02-2018",
+      "sender": "13.59.126.31",
+      "packets_in_capture": 18890171,
+      "rules": [
+        "connection burst"
+      ],
+      "rule_alerts": 11,
+      "seconds_to_first_alert": 2.5,
+      "model_flows_scored": 0,
+      "model_flows_flagged": 0,
+      "alerts_about_other_senders": []
+    },
+    {
+      "attack": "DoS Hulk",
+      "day": "Friday-16-02-2018",
+      "sender": "18.219.193.20",
+      "packets_in_capture": 18890171,
+      "rules": [
+        "connection burst"
+      ],
+      "rule_alerts": 3,
+      "seconds_to_first_alert": 0.0,
+      "model_flows_scored": 1802916,
+      "model_flows_flagged": 119,
+      "alerts_about_other_senders": []
+    },
+    {
+      "attack": "Web attacks (login guessing, XSS, SQL)",
+      "day": "Thursday-22-02-2018",
+      "sender": "18.218.115.60",
+      "packets_in_capture": 47714,
+      "rules": [],
+      "rule_alerts": 0,
+      "seconds_to_first_alert": null,
+      "model_flows_scored": 199,
+      "model_flows_flagged": 0,
+      "alerts_about_other_senders": []
+    },
+    {
+      "attack": "Scan from an infected machine, 28 Feb",
+      "day": "Wednesday-28-02-2018",
+      "sender": "172.31.69.24",
+      "packets_in_capture": 919537,
+      "rules": [
+        "port scan"
+      ],
+      "rule_alerts": 23,
+      "seconds_to_first_alert": null,
+      "model_flows_scored": 4210,
+      "model_flows_flagged": 260,
+      "alerts_about_other_senders": []
+    },
+    {
+      "attack": "Scan from an infected machine, 1 Mar",
+      "day": "Thursday-01-03-2018",
+      "sender": "172.31.69.13",
+      "packets_in_capture": 782254,
+      "rules": [
+        "port scan"
+      ],
+      "rule_alerts": 17,
+      "seconds_to_first_alert": null,
+      "model_flows_scored": 6359,
+      "model_flows_flagged": 183,
+      "alerts_about_other_senders": []
+    }
+  ],
+  "normal": [
+    {
+      "day": "Thursday-15-02-2018",
+      "machine": "capPC1-172.31.67.76",
+      "packets": 201215,
+      "flows_scored": 8797,
+      "rule_alerts": [],
+      "model_alerts": 849
+    },
+    {
+      "day": "Thursday-15-02-2018",
+      "machine": "capWIN-J6GMIG1DQE5-172.31.64.61",
+      "packets": 74314,
+      "flows_scored": 4318,
+      "rule_alerts": [],
+      "model_alerts": 688
+    },
+    {
+      "day": "Friday-16-02-2018",
+      "machine": "capPC1-172.31.67.14",
+      "packets": 192543,
+      "flows_scored": 9601,
+      "rule_alerts": [],
+      "model_alerts": 851
+    },
+    {
+      "day": "Friday-16-02-2018",
+      "machine": "capEC2AMAZ-O4EL3NG-172.31.66.97",
+      "packets": 254915,
+      "flows_scored": 11156,
+      "rule_alerts": [],
+      "model_alerts": 120
+    },
+    {
+      "day": "Thursday-22-02-2018",
+      "machine": "capDESKTOP-AN3U28N-172.31.64.26",
+      "packets": 213583,
+      "flows_scored": 8146,
+      "rule_alerts": [],
+      "model_alerts": 763
+    },
+    {
+      "day": "Thursday-22-02-2018",
+      "machine": "capPC1-172.31.66.118",
+      "packets": 114249,
+      "flows_scored": 8506,
+      "rule_alerts": [],
+      "model_alerts": 747
+    },
+    {
+      "day": "Friday-23-02-2018",
+      "machine": "capPC1-172.31.65.79",
+      "packets": 240419,
+      "flows_scored": 13936,
+      "rule_alerts": [],
+      "model_alerts": 862
+    },
+    {
+      "day": "Friday-23-02-2018",
+      "machine": "capEC2AMAZ-O4EL3NG-172.31.67.20",
+      "packets": 202982,
+      "flows_scored": 8240,
+      "rule_alerts": [],
+      "model_alerts": 79
+    }
+  ]
+}

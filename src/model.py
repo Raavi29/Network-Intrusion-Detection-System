@@ -1,18 +1,18 @@
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Dict, List
 
 import joblib
 import numpy as np
 import pandas as pd
+import sklearn
 from sklearn.ensemble import IsolationForest
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 from .config import ModelConfig
+from .feature_engineer import FlowResult
 
 
 FEATURE_COLUMNS = [
@@ -47,8 +47,11 @@ class ModelManager:
 
     def load_or_train(self) -> None:
         if self.model_path.exists():
-            self.pipeline = joblib.load(self.model_path)
-            return
+            saved = joblib.load(self.model_path)
+            # a model made from another baseline, or by an older version, is trained again
+            if isinstance(saved, dict) and saved.get("trained_on") == self._training_setup():
+                self.pipeline = saved["pipeline"]
+                return
         data = self._load_baseline()
         self.pipeline = Pipeline(
             steps=[
@@ -66,18 +69,39 @@ class ModelManager:
         )
         self.pipeline.fit(data)
         self.model_path.parent.mkdir(parents=True, exist_ok=True)
-        joblib.dump(self.pipeline, self.model_path)
+        joblib.dump({"pipeline": self.pipeline, "trained_on": self._training_setup()}, self.model_path)
+
+    def _training_setup(self) -> Dict[str, object]:
+        """Everything that decides what the trained model looks like."""
+        path = self.config.baseline_path
+        baseline = "synthetic"
+        if path is not None:
+            if not path.exists():
+                raise FileNotFoundError(f"baseline file not found: {path}")
+            baseline = f"{path.resolve()} {path.stat().st_size} {path.stat().st_mtime_ns}"
+        return {"baseline": baseline, "contamination": self.config.contamination, "sklearn": sklearn.__version__}
 
     def predict(self, features: Dict[str, float], metadata: Dict[str, float | str]) -> PredictionResult:
+        return self.predict_many([{"features": features, "metadata": metadata}])[0]
+
+    def predict_many(self, flows: List[FlowResult]) -> List[PredictionResult]:
+        """Score flows together. One call takes about 15 ms, for one flow or for hundreds."""
         if not self.pipeline:
             raise RuntimeError("Model pipeline is not initialized. Call load_or_train() first.")
-        vector = pd.DataFrame([[features.get(col, 0.0) for col in FEATURE_COLUMNS]], columns=FEATURE_COLUMNS)
-        score = float(self.pipeline.decision_function(vector)[0])
-        label = "malicious" if score < self.config.anomaly_threshold else "benign"
-        return PredictionResult(label=label, score=score, metadata=metadata)
+        if not flows:
+            return []
+        table = pd.DataFrame([flow["features"] for flow in flows], columns=FEATURE_COLUMNS)
+        return [
+            PredictionResult(
+                label="malicious" if score < self.config.anomaly_threshold else "benign",
+                score=float(score),
+                metadata=flow["metadata"],
+            )
+            for flow, score in zip(flows, self.pipeline.decision_function(table))
+        ]
 
     def _load_baseline(self) -> pd.DataFrame:
-        if self.config.baseline_path and self.config.baseline_path.exists():
+        if self.config.baseline_path:
             df = pd.read_csv(self.config.baseline_path)
         else:
             df = self._generate_synthetic_baseline()
