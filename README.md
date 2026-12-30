@@ -171,5 +171,4 @@ src/                behaviour (rules), feature_engineer and model (Isolation For
 tests/              pytest suite
 scripts/            evaluate.py (synthetic), evaluate_rules.py (CSE-CIC-IDS2018),
                     evaluate_pcap.py and evaluate_cic_csv.py (CIC-IDS2017, model only)
-archive/            an unrelated e-commerce site that was in this repository
 ```
